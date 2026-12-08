@@ -2,7 +2,7 @@
 // Validates the mandatory monorepo structure defined in ARCHITECTURE.md (section 3)
 // and in the master document (section 4). Zero dependencies: Node.js built-ins only.
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,8 +48,36 @@ export const REQUIRED_FILES = [
   ".github/pull_request_template.md",
 ];
 
-// Files that must never exist in the repository tree (master document, section 8: security).
-export const FORBIDDEN_FILES = [".env", "backend/.env", "apps/web/.env", "apps/desktop/.env"];
+// Environment files must never exist in the repository tree (master document, section 8:
+// security). Any `.env` or `.env.*` file is rejected, at any depth, except the documented
+// template `.env.example`.
+export const ALLOWED_ENV_FILES = new Set([".env.example"]);
+const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", ".venv", "target", "dist", "build"]);
+
+export function isForbiddenEnvFile(fileName) {
+  if (ALLOWED_ENV_FILES.has(fileName)) return false;
+  return fileName === ".env" || fileName.startsWith(".env.");
+}
+
+/**
+ * Lists environment files under `rootDir` (relative POSIX paths), skipping tooling folders.
+ * @param {string} rootDir
+ * @returns {string[]}
+ */
+export function findForbiddenEnvFiles(rootDir, relativeDir = "") {
+  const found = [];
+  for (const entry of readdirSync(join(rootDir, relativeDir), { withFileTypes: true })) {
+    const relativePath = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (!SKIPPED_DIRECTORIES.has(entry.name)) {
+        found.push(...findForbiddenEnvFiles(rootDir, relativePath));
+      }
+    } else if (isForbiddenEnvFile(entry.name)) {
+      found.push(relativePath);
+    }
+  }
+  return found;
+}
 
 /**
  * Checks the repository at `rootDir`.
@@ -76,10 +104,8 @@ export function checkStructure(rootDir) {
     }
   }
 
-  for (const file of FORBIDDEN_FILES) {
-    if (existsSync(join(rootDir, file))) {
-      errors.push(`forbidden file present (secrets must not be committed): ${file}`);
-    }
+  for (const file of findForbiddenEnvFiles(rootDir)) {
+    errors.push(`forbidden file present (secrets must not be committed): ${file}`);
   }
 
   return { ok: errors.length === 0, errors };

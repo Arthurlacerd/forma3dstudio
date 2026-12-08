@@ -5,7 +5,12 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { REQUIRED_DIRECTORIES, REQUIRED_FILES, checkStructure } from "./check-structure.mjs";
+import {
+  REQUIRED_DIRECTORIES,
+  REQUIRED_FILES,
+  checkStructure,
+  isForbiddenEnvFile,
+} from "./check-structure.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tempDirs = [];
@@ -65,4 +70,22 @@ test("rejects a committed .env file", () => {
   const result = checkStructure(root);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => error.includes("forbidden file present") && error.endsWith(".env")));
+});
+
+test("rejects environment-file variants at any depth", () => {
+  const root = makeCompleteTree();
+  writeFileSync(join(root, "backend/.env.production"), "SECRET=value\n");
+  writeFileSync(join(root, "apps/web/.env.local"), "SECRET=value\n");
+  const result = checkStructure(root);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((error) => error.endsWith("backend/.env.production")));
+  assert.ok(result.errors.some((error) => error.endsWith("apps/web/.env.local")));
+});
+
+test("allows only .env.example among environment files", () => {
+  assert.equal(isForbiddenEnvFile(".env.example"), false);
+  assert.equal(isForbiddenEnvFile(".env"), true);
+  assert.equal(isForbiddenEnvFile(".env.local"), true);
+  assert.equal(isForbiddenEnvFile(".environment-notes.md"), false);
+  assert.equal(isForbiddenEnvFile("README.md"), false);
 });
