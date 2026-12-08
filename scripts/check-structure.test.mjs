@@ -76,10 +76,18 @@ test("rejects environment-file variants at any depth", () => {
   const root = makeCompleteTree();
   writeFileSync(join(root, "backend/.env.production"), "SECRET=value\n");
   writeFileSync(join(root, "apps/web/.env.local"), "SECRET=value\n");
+  writeFileSync(join(root, "apps/desktop/.env.development"), "SECRET=value\n");
   const result = checkStructure(root);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => error.endsWith("backend/.env.production")));
   assert.ok(result.errors.some((error) => error.endsWith("apps/web/.env.local")));
+  assert.ok(result.errors.some((error) => error.endsWith("apps/desktop/.env.development")));
+});
+
+test("keeps .env.example allowed at any depth", () => {
+  const root = makeCompleteTree();
+  writeFileSync(join(root, "backend/.env.example"), "KEY=\n");
+  assert.deepEqual(checkStructure(root).errors, []);
 });
 
 test("allows only .env.example among environment files", () => {
