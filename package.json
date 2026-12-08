@@ -1,0 +1,14 @@
+{
+  "name": "forma3d-studio",
+  "private": true,
+  "description": "Forma3D Studio: criação 3D assistida por IA (fluxo 2D para 3D). Monorepo Web + Desktop.",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check:structure": "node scripts/check-structure.mjs",
+    "test:repo": "node --test scripts/"
+  }
+}
